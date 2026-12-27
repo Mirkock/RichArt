@@ -15,12 +15,18 @@ const M=h=>{const d=$('#dl');d.innerHTML='<div>'+h+'</div>';d.hidden=0;d.onclick
 let SORT='t',FID=null,MVID=null;try{SORT=localStorage.pl_sort||'t'}catch(e){}
 const cr=p=>p.c||parseInt(String(p.id).slice(0,8),36)||0;
 let Q='';
+let SEC='img';try{SEC=localStorage.pl_sec||'img'}catch(e){}
+const kd=p=>p.kind=='vid'?'vid':'img';
 async function home(){$('#ed').hidden=1;{const v=$('#vd');if(v)v.hidden=1}$('#home').hidden=0;$('#st').textContent='';$('#so').value=SORT;
-const A=await all(),fs=A.filter(p=>p.folder).sort((a,b)=>a.name.localeCompare(b.name,'es')),cur=fs.find(f=>f.id==FID);if(FID&&!cur)FID=null;const qq=Q.trim().toLowerCase();
-const ps=A.filter(p=>p.w&&(qq?p.name.toLowerCase().includes(qq):(p.fid||null)==FID)).sort(SORT=='n'?(a,b)=>a.name.localeCompare(b.name,'es',{numeric:true}):SORT=='c'?(a,b)=>cr(b)-cr(a):(a,b)=>b.t-a.t),cnt=id=>A.filter(p=>p.w&&p.fid==id).length;
-const fh=qq?'':(FID?`<div class=cd data-id=back><span class=tag>📁 ${esc(cur.name)}</span><div class="fm fo">📁</div><small>Estás dentro de esta carpeta</small><div class=ac><button data-a=bk class=pri>← Volver al inicio</button></div></div>`:fs.map(f=>`<div class=cd data-id=${f.id}><span class=tag>📁 ${esc(f.name)}</span><div class="fm fo">📁</div><small>${cnt(f.id)} proyecto(s)</small><div class=ac><button data-a=fo class=pri>Abrir carpeta</button><button data-a=fr>Renombrar</button><button data-a=fx class=dg>Eliminar carpeta</button></div></div>`).join(''));
+document.querySelectorAll('#tabs [data-sec]').forEach(b=>b.classList.toggle('on',b.dataset.sec==SEC));{const b=$('#bvt');if(b)b.hidden=SEC!='vid'}
+const A=await all(),inSec=A.filter(p=>p.w&&kd(p)==SEC),fs=A.filter(p=>p.folder&&(p.kind||'img')==SEC).sort((a,b)=>a.name.localeCompare(b.name,'es')),cur=fs.find(f=>f.id==FID);if(FID&&!cur)FID=null;const qq=Q.trim().toLowerCase();
+const ps=inSec.filter(p=>qq?p.name.toLowerCase().includes(qq):(p.fid||null)==FID).sort(SORT=='n'?(a,b)=>a.name.localeCompare(b.name,'es',{numeric:true}):SORT=='c'?(a,b)=>cr(b)-cr(a):(a,b)=>b.t-a.t),inF=id=>inSec.filter(p=>p.fid==id).sort((a,b)=>b.t-a.t);
+const cover=f=>{const L=inF(f.id),n=L.length;if(!n)return '<div class="fm fo">📁</div>';const tile=p=>p.kind=='vid'&&!p.thumb?'<div class="tl vid"><span>🎞</span></div>':`<div class=tl><img src="${p.thumb||''}" alt=""></div>`,ex=n-3;
+return `<div class="fm fc n${Math.min(n,4)}">${L.slice(0,3).map(tile).join('')}${ex>0?`<div class="tl ex"><b>+${ex}</b></div>`:''}</div>`};
+const fh=qq?'':(FID?`<div class=cd data-id=back><span class=tag>📁 ${esc(cur.name)}</span><div class="fm fo">📁</div><small>Estás dentro de esta carpeta</small><div class=ac><button data-a=bk class=pri>← Volver al inicio</button></div></div>`:fs.map(f=>`<div class=cd data-id=${f.id}><span class=tag>📁 ${esc(f.name)}</span>${cover(f)}<small>${inF(f.id).length} proyecto(s)</small><div class=ac><button data-a=fo class=pri>Abrir carpeta</button><button data-a=fr>Renombrar</button><button data-a=fx class=dg>Eliminar carpeta</button></div></div>`).join(''));
 const ph=ps.map((p,i)=>`<div class=cd data-id=${p.id}><span class=tag>${i+1}. ${esc(p.name)}</span><div class="fm${p.kind=='vid'?' vid':''}" title="Abrir">${p.kind=='vid'&&!p.thumb?'<span>🎞</span>':`<img src="${p.thumb||''}" alt="">`}</div><small>${p.kind=='vid'?'🎞 VIDEO · ':''}${p.w}×${p.h}${p.kind=='vid'?' · '+p.fps+' fps':''} · modificado ${new Date(p.t).toLocaleDateString()}</small><div class=ac><button data-a=o class=pri>Abrir</button><button data-a=d>Duplicar</button><button data-a=r>Renombrar</button><button data-a=m>Mover a carpeta</button><button data-a=vs>Versiones anteriores</button><button data-a=x class=dg>Eliminar</button></div></div>`).join('');
-$('#grid').innerHTML=fh+ph||`<p>${qq?'No hay proyectos con ese nombre.':'No hay proyectos. Creá el primero con “＋ Nuevo proyecto”.'}</p>`}
+$('#grid').innerHTML=fh+ph||`<p>${qq?'No hay proyectos con ese nombre.':SEC=='vid'?'No hay proyectos de video. Creá el primero con “＋ Nuevo proyecto” y elegí el tipo Video.':'No hay proyectos de imagen. Creá el primero con “＋ Nuevo proyecto”.'}</p>`}
+$('#tabs').onclick=e=>{const b=e.target.closest('[data-sec]');if(!b)return;SEC=b.dataset.sec;try{localStorage.pl_sec=SEC}catch(x){}FID=null;Q='';$('#q').value='';home()};
 $('#q').oninput=e=>{Q=e.target.value;home()};
 $('#grid').onclick=async e=>{const c=e.target.closest('.cd'),bt=e.target.closest('button[data-a]')||(e.target.closest('.fm')&&{dataset:{a:c&&String(c.dataset.id).startsWith('folder:')?'fo':'o'}});if(!bt||!c)return;const a=bt.dataset.a;
 if(a=='bk'){FID=null;return home()}
@@ -31,14 +37,14 @@ if(a=='fx'){if(confirm('¿Eliminar la carpeta "'+p.name+'"? Sus proyectos pasan 
 if(a=='o')open(p);
 if(a=='d'){await put({...p,id:uid(),name:p.name+' (copia)',t:Date.now(),c:Date.now()});home()}
 if(a=='vs'){versM(p.id);return}
-if(a=='m'){MVID=p.id;M('<h3>Mover a carpeta</h3><button data-mv="">Inicio (sin carpeta)</button>'+A.filter(x=>x.folder).map(f=>`<button data-mv="${f.id}">📁 ${esc(f.name)}</button>`).join('')+'<button>Cancelar</button>')}
+if(a=='m'){MVID=p.id;M('<h3>Mover a carpeta</h3><button data-mv="">Inicio (sin carpeta)</button>'+A.filter(x=>x.folder&&(x.kind||'img')==kd(p)).map(f=>`<button data-mv="${f.id}">📁 ${esc(f.name)}</button>`).join('')+'<button>Cancelar</button>')}
 if(a=='r'){const n=prompt('Nuevo nombre',p.name);if(n){p.name=n;await put(p);home()}}
 if(a=='x'&&confirm('¿Eliminar "'+p.name+'"? No se puede deshacer.')){await del(p.id);for(const k of [1,2,3])await del('bak:'+p.id+':'+k);await del('draft:'+p.id);home()}};
 $('#so').onchange=e=>{SORT=e.target.value;try{localStorage.pl_sort=SORT}catch(x){}home()};
-$('#bf').onclick=async()=>{const n=prompt('Nombre de la carpeta');if(n){await put({id:'folder:'+uid(),folder:1,name:n,t:Date.now()});FID=null;home()}};
+$('#bf').onclick=async()=>{const n=prompt('Nombre de la carpeta');if(n){await put({id:'folder:'+uid(),folder:1,name:n,kind:SEC,t:Date.now()});FID=null;home()}};
 $('#bn').onclick=()=>{M(`<h3>Nuevo proyecto</h3><label>Nombre</label><input id=nn value="Sin título"><label>Tipo de proyecto</label><select id=nk><option value=img>Imagen (portada, miniatura…)<option value=vid>Video (videoclip, adelanto…)</select><label>Formato</label><select id=nf></select><div class=r id=cu hidden><input id=cw type=number value=1000><input id=ch type=number value=1000></div><div id=fpsw hidden><label>Cuadros por segundo</label><select id=nfps><option value=30>30 fps<option value=60>60 fps</select></div><button id=nok>Crear</button>`);
 const FV=[['YouTube horizontal',1920,1080],['Vertical (Reels, Shorts, TikTok)',1080,1920],['Cuadrado (Instagram)',1080,1080]];
-const fill=()=>{const v=$('#nk').value=='vid',L=v?FV:FM;$('#nf').innerHTML=L.map(f=>`<option value="${f[1]},${f[2]}">${f[0]} ${f[1]}×${f[2]}`).join('')+'<option value=c>Personalizado</option>';$('#fpsw').hidden=!v;$('#cu').hidden=true};fill();
+const fill=()=>{const v=$('#nk').value=='vid',L=v?FV:FM;$('#nf').innerHTML=L.map(f=>`<option value="${f[1]},${f[2]}">${f[0]} ${f[1]}×${f[2]}`).join('')+'<option value=c>Personalizado</option>';$('#fpsw').hidden=!v;$('#cu').hidden=true};$('#nk').value=SEC;fill();
 $('#nk').onchange=fill;$('#nf').onchange=e=>$('#cu').hidden=e.target.value!='c';
 $('#nok').onclick=()=>{const vid=$('#nk').value=='vid';let v=$('#nf').value,w,h;if(v=='c'){w=+$('#cw').value;h=+$('#ch').value}else[w,h]=v.split(',').map(Number);
 const k=x=>{x=Math.max(100,Math.min(vid?3840:4000,x||1000));return vid?x&~1:x};$('#dl').hidden=1;const pr={id:uid(),name:$('#nn').value||'Sin título',w:k(w),h:k(h),json:null,thumb:'',t:Date.now(),c:Date.now(),fid:FID};if(vid){pr.kind='vid';pr.fps=+$('#nfps').value}open(pr)}};
@@ -361,12 +367,12 @@ const shSvg=n=>`<svg viewBox="-.06 -.06 1.12 1.12" width=34 height=34><polygon p
 function cropUI(o){if(o.flipX||o.flipY)return alert('Desactivá el volteo antes de recortar (tocá Voltear otra vez).');
 document.querySelectorAll('.crl,#cre').forEach(x=>x.remove());
 const el=o._originalElement,EW=el.naturalWidth||el.width,EH=el.naturalHeight||el.height,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),AC=getComputedStyle(document.documentElement).getPropertyValue('--a').trim()||'#d4ff00';
-let mode='p',R=null,del=0,inv=!!o.inv,PROP=true,r={x:o.cropX,y:o.cropY,w:o.width,h:o.height},pts=o.shp?o.shp.map(a=>a.slice()):[],closed=!!o.shp,act=null,vw=1,vh=1,s=1,s0=1,px=0,py=0;const pr=new Map();
+let mode='p',R=null,del=0,inv=!!o.inv,PROP=true,MAG=true,GD={},r={x:o.cropX,y:o.cropY,w:o.width,h:o.height},pts=o.shp?o.shp.map(a=>a.slice()):[],closed=!!o.shp,act=null,vw=1,vh=1,s=1,s0=1,px=0,py=0;const pr=new Map();
 const root=document.createElement('div');root.id='cre';
-root.innerHTML=`<div id=crt><b>Recortar imagen</b><button data-k2=ap class=pri>Aplicar recorte</button><button data-k2=qt>Quitar recorte y forma</button><button data-k2=cn>Cancelar</button></div>
-<div id=crv><canvas id=crc></canvas><svg id=crs></svg><div id=crm></div><div id=crz2><button data-k2=zo title="Alejar">−</button><button data-k2=zf title="Ver toda la imagen">Ajustar</button><button data-k2=zi title="Acercar">＋</button></div></div>
-<div id=crp2><small class=hp>Zoom: rueda del mouse o pellizco con dos dedos. Mover la vista: arrastrá en un lugar vacío. Forma con puntos: elegí una forma o tocá la imagen para poner puntos uno tras otro; para cerrar, tocá el primer punto (verde). El punto del centro mueve toda la forma y las manijas la agrandan o achican. Los bordes no pueden cruzarse.</small>
-<div class=r><button data-k2=m1 id=cm1>Rectángulo</button><button data-k2=m2 id=cm2>Forma con puntos</button></div><div class=r><button data-k2=ki id=ki>Mantener lo de adentro</button><button data-k2=ko id=ko>Mantener lo de afuera</button></div>
+root.innerHTML=`<div id=crt><b>Recortar imagen</b><div id=crz2><button data-k2=zo title="Alejar">−</button><button data-k2=zf title="Ver toda la imagen">Ajustar</button><button data-k2=zi title="Acercar">＋</button></div><button data-k2=ap class=pri>Aplicar recorte</button><button data-k2=qt>Quitar recorte y forma</button><button data-k2=cn>Cancelar</button></div>
+<div id=crv><canvas id=crc></canvas><svg id=crs></svg><div id=crm></div></div>
+<div id=crp2><small class=hp>Zoom: rueda del mouse o pellizco con dos dedos. Mover la vista: arrastrá en un lugar vacío. Forma con puntos: elegí una forma o tocá la imagen para poner puntos uno tras otro; para cerrar, tocá el primer punto (verde). El punto del centro mueve toda la forma y las manijas la agrandan o achican. Los bordes no pueden cruzarse. En rectángulos y cuadrados, el imán pega el recorte al centro y a los bordes de la imagen (línea rosa) y avisa cuando queda 1:1; se puede apagar.</small>
+<div class=r><button data-k2=m1 id=cm1>Rectángulo</button><button data-k2=m2 id=cm2>Forma con puntos</button></div><div class=r><button data-k2=ki id=ki>Mantener lo de adentro</button><button data-k2=ko id=ko>Mantener lo de afuera</button></div><div class=r><button data-k2=mg id=cmg></button></div>
 <div id=cr1><select id=crr><option value=0>Proporción libre<option value=1>1:1 (cuadrada)<option value=.8>4:5 (vertical)<option value=1.7778>16:9 (horizontal)<option value=.5625>9:16 (historia)</select></div>
 <div id=cr2><div id=crg>${Object.keys(SH).map(n=>`<button data-sh="${n}" title="${n}">${shSvg(n)}<span>${n.split(' (')[0]}</span></button>`).join('')}</div><div class=r><button data-k2=cl>Cerrar forma</button><button data-k2=dl id=cdl></button><button data-k2=cc>Vaciar y dibujar libre</button><button data-k2=pp id=cpp></button></div></div></div>`;
 document.body.appendChild(root);
@@ -386,10 +392,14 @@ h+=`<rect ${mode=='r'?'data-h=m':''} x=${x0} y=${y0} width=${x1-x0} height=${y1-
 h+=[['nw',x0,y0],['n',mx,y0],['ne',x1,y0],['e',x1,my],['se',x1,y1],['s',mx,y1],['sw',x0,y1],['w',x0,my]].map(q=>`<rect x=${q[1]-5} y=${q[2]-5} width=10 height=10 fill="#fff" stroke="#000" pointer-events="none"/><circle data-h=${q[0]} cx=${q[1]} cy=${q[2]} r=15 fill="transparent" style="touch-action:none"/>`).join('');
 h+=`<circle data-h=m cx=${mx} cy=${my} r=15 fill="transparent" style="touch-action:none"/><circle cx=${mx} cy=${my} r=8 fill="${AC}" stroke="#000" stroke-width="1.5" pointer-events="none"/><path d="M${mx-5} ${my}H${mx+5}M${mx} ${my-5}V${my+5}" stroke="#000" stroke-width="1.6" pointer-events="none"/>`}
 if(mode=='p')h+=pts.map((a,i)=>{const x=sx(a[0]).toFixed(1),y=sy(a[1]).toFixed(1),c=i==0&&!closed?'#00ffa3':del?'#ff1744':'#fff',q=`M${x-6} ${y}H${+x+6}M${x} ${y-6}V${+y+6}`;return `<g data-i=${i}><circle data-i=${i} cx=${x} cy=${y} r=14 fill="transparent" style="touch-action:none"/><path d="${q}" stroke="#000" stroke-width="3.2" fill="none" pointer-events="none"/><path d="${q}" stroke="${c}" stroke-width="1.3" fill="none" pointer-events="none"/><circle cx=${x} cy=${y} r=1.4 fill="${c}" pointer-events="none"/></g>`}).join('');
+if(isRP()){const cx=sx(EW/2),cy=sy(EH/2);h+=`<path d="M${cx-8} ${cy}H${cx+8}M${cx} ${cy-8}V${cy+8}" stroke="#fff" stroke-opacity=".35" stroke-width="1" fill="none" pointer-events="none"/>`;
+if(GD.x)h+=`<line x1="${cx}" y1="${sy(0)}" x2="${cx}" y2="${sy(EH)}" stroke="#ff2bd6" stroke-width="1.5" stroke-dasharray="6 4" pointer-events="none"/>`;
+if(GD.y)h+=`<line x1="${sx(0)}" y1="${cy}" x2="${sx(EW)}" y2="${cy}" stroke="#ff2bd6" stroke-width="1.5" stroke-dasharray="6 4" pointer-events="none"/>`;
+if(GD.sq&&B)h+=`<text x="${sx(B.x)+6}" y="${sy(B.y)+18}" fill="#ff2bd6" font-size="14" font-weight="bold" pointer-events="none">1:1 cuadrado</text>`}
 sv2.innerHTML=h};
 const draw=()=>{const c=cv.getContext('2d');c.clearRect(0,0,vw,vh);c.imageSmoothingQuality='high';c.drawImage(el,px,py,EW*s,EH*s)},lay=()=>{draw();ov()};
 const fitV=()=>{vw=v.clientWidth;vh=v.clientHeight;cv.width=vw;cv.height=vh;sv2.setAttribute('width',vw);sv2.setAttribute('height',vh);s0=Math.min(vw/EW,vh/EH)*.92;s=s0;px=(vw-EW*s)/2;py=(vh-EH*s)/2;lay()};
-const ui=()=>{$('#cm1').classList.toggle('on',mode=='r');$('#cm2').classList.toggle('on',mode=='p');$('#ki').classList.toggle('on',!inv);$('#ko').classList.toggle('on',inv);$('#cr1').hidden=mode!='r';$('#cr2').hidden=mode!='p';$('#cdl').textContent='Borrar puntos: '+(del?'SÍ (tocá un punto)':'no');$('#cpp').textContent='Esquinas: '+(PROP?'proporcionales':'libres');ov()};
+const ui=()=>{$('#cm1').classList.toggle('on',mode=='r');$('#cm2').classList.toggle('on',mode=='p');$('#ki').classList.toggle('on',!inv);$('#ko').classList.toggle('on',inv);$('#cr1').hidden=mode!='r';$('#cr2').hidden=mode!='p';$('#cdl').textContent='Borrar puntos: '+(del?'SÍ (tocá un punto)':'no');$('#cpp').textContent='Esquinas: '+(PROP?'proporcionales':'libres');$('#cmg').textContent='Imán al centro y a los bordes: '+(MAG?'sí':'no');$('#cmg').classList.toggle('on',MAG);ov()};
 const zoomAt=(cx,cy,f)=>{const q=v.getBoundingClientRect(),lx=cx-q.left,ly=cy-q.top,ix=(lx-px)/s,iy=(ly-py)/s;s=cl(s*f,s0*.4,s0*80);px=lx-ix*s;py=ly-iy*s;lay()};
 const ro=new ResizeObserver(()=>fitV());ro.observe(v);
 const done=()=>{root.remove();lg.remove();ro.disconnect();document.removeEventListener('keydown',kd)},kd=e=>{if(e.key=='Escape')done()};document.addEventListener('keydown',kd);
@@ -399,11 +409,19 @@ if(!closed){p=[cl(p[0],0,EW),cl(p[1],0,EH)];const t=pts.concat([p]);if(polyBad(t
 let bi=0,bd=1e12;pts.forEach((a,i)=>{const c=pts[(i+1)%pts.length],dx=c[0]-a[0],dy=c[1]-a[1],l=dx*dx+dy*dy||1,t=cl(((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l,0,1),qx=a[0]+t*dx-p[0],qy=a[1]+t*dy-p[1],dd=qx*qx+qy*qy;if(dd<bd){bd=dd;bi=i}});
 if(Math.sqrt(bd)*s>28)return msg('Para agregar un punto a una forma cerrada, tocá sobre un borde.');
 const t=pts.slice();t.splice(bi+1,0,[cl(p[0],0,EW),cl(p[1],0,EH)]);if(polyBad(t,true))return msg('Ese punto haría que los bordes se crucen.');pts=t;ov()};
-const boxDrag=(dx,dy)=>{const b=act.b0,hd=act.hd;let nx=b.x,ny=b.y,nw=b.w,nh=b.h;
-if(hd=='m'){nx=cl(b.x+dx,0,EW-b.w);ny=cl(b.y+dy,0,EH-b.h)}
+const isRP=()=>mode=='r'||(closed&&pts.length==4&&new Set(pts.map(a=>Math.round(a[0]*100))).size==2&&new Set(pts.map(a=>Math.round(a[1]*100))).size==2);
+const boxDrag=(dx,dy)=>{const b=act.b0,hd=act.hd,TH=10/s,sn=MAG&&isRP();let nx=b.x,ny=b.y,nw=b.w,nh=b.h;GD={};
+if(hd=='m'){nx=cl(b.x+dx,0,EW-b.w);ny=cl(b.y+dy,0,EH-b.h);
+if(sn){if(Math.abs(nx+nw/2-EW/2)<TH){nx=EW/2-nw/2;GD.x=1}else if(Math.abs(nx)<TH)nx=0;else if(Math.abs(nx+nw-EW)<TH)nx=EW-nw;
+if(Math.abs(ny+nh/2-EH/2)<TH){ny=EH/2-nh/2;GD.y=1}else if(Math.abs(ny)<TH)ny=0;else if(Math.abs(ny+nh-EH)<TH)ny=EH-nh}}
 else{if(hd.includes('w')){nx=b.x+dx;nw=b.w-dx}if(hd.includes('e'))nw=b.w+dx;if(hd.includes('n')){ny=b.y+dy;nh=b.h-dy}if(hd.includes('s'))nh=b.h+dy;
 const keep=hd.length==2&&((mode=='p'&&PROP)||(mode=='r'&&R));if(R&&mode=='r'&&hd.length==1)return;
 if(keep){const ra=(mode=='r'&&R)?R:b.w/b.h;if(Math.abs(nw/b.w-1)>=Math.abs(nh/b.h-1))nh=nw/ra;else nw=nh*ra;if(hd.includes('w'))nx=b.x+b.w-nw;if(hd.includes('n'))ny=b.y+b.h-nh}
+else if(sn){if(hd.includes('e')&&!hd.includes('w')){const m=EW-nx;if(Math.abs(nx+nw-m)<TH){nw=m-nx;GD.x=1}}
+if(hd.includes('w')&&!hd.includes('e')){const x1=nx+nw,m=EW-x1;if(Math.abs(nx-m)<TH){nx=m;nw=x1-nx;GD.x=1}}
+if(hd.includes('s')&&!hd.includes('n')){const m=EH-ny;if(Math.abs(ny+nh-m)<TH){nh=m-ny;GD.y=1}}
+if(hd.includes('n')&&!hd.includes('s')){const y1=ny+nh,m=EH-y1;if(Math.abs(ny-m)<TH){ny=m;nh=y1-ny;GD.y=1}}
+if(hd.length==2&&Math.abs(nw-nh)<TH){nh=nw;if(hd.includes('n'))ny=b.y+b.h-nh;GD.sq=1}}
 if(nw<8||nh<8||nx<-.5||ny<-.5||nx+nw>EW+.5||ny+nh>EH+.5)return}
 if(mode=='r')r={x:nx,y:ny,w:nw,h:nh};else pts=act.p0.map(a=>[nx+(a[0]-b.x)/b.w*nw,ny+(a[1]-b.y)/b.h*nh]);ov()};
 v.onwheel=e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*.0015))};
@@ -418,7 +436,7 @@ const dx=e.clientX-act.x,dy=e.clientY-act.y;if(Math.hypot(dx,dy)>5)act.mv=1;
 if(act.t=='pan'){if(act.mv){px=act.px+dx;py=act.py+dy;lay()}}
 else if(act.t=='pt'){if(!act.mv)return;const p=toEl(e),t=pts.slice();t[act.i]=[cl(p[0],0,EW),cl(p[1],0,EH)];lp(e);if(polyBad(t,closed))return msg('Ese punto cruzaría otro borde.');pts=t;ov()}
 else if(act.t=='h'&&act.mv)boxDrag(dx/s,dy/s)};
-v.onpointerup=e=>{pr.delete(e.pointerId);lpH();if(!act)return;if(act.t=='pz'){if(pr.size<2)act=null;return}const a=act;act=null;
+v.onpointerup=e=>{pr.delete(e.pointerId);lpH();if(GD.x||GD.y||GD.sq){GD={};ov()}if(!act)return;if(act.t=='pz'){if(pr.size<2)act=null;return}const a=act;act=null;
 if(a.t=='pt'&&!a.mv&&a.i==0&&!closed&&pts.length>=3)return close();if(a.t=='pan'&&!a.mv&&mode=='p')add(toEl(e))};
 v.onpointercancel=e=>{pr.delete(e.pointerId);lpH();act=null};
 $('#crr').onchange=e=>{R=+e.target.value||null;if(R){const w=Math.min(EW,EH*R),h=w/R;r={x:(EW-w)/2,y:(EH-h)/2,w,h};ov()}};
@@ -426,7 +444,7 @@ root.addEventListener('click',e=>{const sh=e.target.closest('[data-sh]');if(sh){
 const k=e.target.closest('[data-k2]');if(!k)return;const c=k.dataset.k2,vc=[v.getBoundingClientRect()][0];
 if(c=='cn')done();else if(c=='m1'){mode='r';ui()}else if(c=='m2'){mode='p';ui()}else if(c=='ki'){inv=false;ui()}else if(c=='ko'){inv=true;ui()}
 else if(c=='zi')zoomAt(vc.left+vc.width/2,vc.top+vc.height/2,1.5);else if(c=='zo')zoomAt(vc.left+vc.width/2,vc.top+vc.height/2,1/1.5);else if(c=='zf')fitV();
-else if(c=='cl')close();else if(c=='dl'){del=!del;ui()}else if(c=='cc'){pts=[];closed=false;ui()}else if(c=='pp'){PROP=!PROP;ui()}
+else if(c=='cl')close();else if(c=='dl'){del=!del;ui()}else if(c=='cc'){pts=[];closed=false;ui()}else if(c=='pp'){PROP=!PROP;ui()}else if(c=='mg'){MAG=!MAG;ui()}
 else if(c=='qt'){done();setCrop(o,0,0,EW,EH,()=>{o.clipPath=null;o.shp=null;o.inv=false})}
 else if(c=='ap'){let P=pts;
 if(mode=='r'){if(!inv){done();return setCrop(o,r.x,r.y,r.w,r.h,()=>{o.clipPath=null;o.shp=null;o.inv=false})}P=[[r.x,r.y],[r.x+r.w,r.y],[r.x+r.w,r.y+r.h],[r.x,r.y+r.h]]}
